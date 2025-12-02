@@ -1,0 +1,176 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+
+// ===========================
+// ADMIN
+// ===========================
+model Admin {
+  id        String    @id @default(uuid())
+  name      String
+  email     String    @unique
+  password  String
+  role      AdminRole @default(MANAGER)
+}
+
+enum AdminRole {
+  ROOT
+  MANAGER
+}
+
+// ===========================
+// COMPANY
+// ===========================
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  cnpj      String   @unique
+  email     String
+  phone     String
+
+  vessels   Vessel[]
+  routes    Route[]
+  trips     Trip[]
+}
+
+// ===========================
+// VESSEL
+// ===========================
+model Vessel {
+  id              String   @id @default(uuid())
+  companyId       String
+  name            String
+  totalCapacity   Int
+  manufactureYear Int
+
+  company   Company @relation(fields: [companyId], references: [id])
+  trips     Trip[]
+}
+
+// ===========================
+// ROUTE
+// ===========================
+model Route {
+  id            String  @id @default(uuid())
+  companyId     String
+  origin        String
+  destination   String
+  durationHours Int
+
+  company   Company @relation(fields: [companyId], references: [id])
+  trips     Trip[]
+}
+
+// ===========================
+// TRIP
+// ===========================
+model Trip {
+  id          String     @id @default(uuid())
+  routeId     String
+  vesselId    String
+  companyId   String     // <-- NECESSÁRIO
+  departure   DateTime
+  arrival     DateTime
+  basePrice   Decimal
+  status      TripStatus @default(ACTIVE)
+
+  route       Route    @relation(fields: [routeId], references: [id])
+  vessel      Vessel   @relation(fields: [vesselId], references: [id])
+  company     Company  @relation(fields: [companyId], references: [id])
+  tickets     Ticket[]
+}
+
+enum TripStatus {
+  ACTIVE
+  FINISHED
+  CANCELED
+}
+
+// ===========================
+// CLIENT
+// ===========================
+model Client {
+  id        String   @id @default(uuid())
+  name      String
+  cpf       String   @unique
+  email     String   @unique
+  phone     String
+  birthDate DateTime
+
+  tickets   Ticket[]
+}
+
+// ===========================
+// TICKET
+// ===========================
+model Ticket {
+  id         String        @id @default(uuid())
+  clientId   String
+  tripId     String
+  seat       String
+  finalPrice Decimal
+  status     TicketStatus  @default(RESERVED)
+  ticketCode String        @unique
+
+  client     Client   @relation(fields: [clientId], references: [id])
+  trip       Trip     @relation(fields: [tripId], references: [id])
+  payments   Payment[]
+  checkin    CheckIn?
+}
+
+enum TicketStatus {
+  RESERVED
+  PAID
+  CANCELED
+}
+
+// ===========================
+// PAYMENT
+// ===========================
+model Payment {
+  id          String        @id @default(uuid())
+  ticketId    String
+  value       Decimal
+  method      PaymentMethod
+  status      PaymentStatus @default(PENDING)
+  paymentDate DateTime?
+
+  ticket      Ticket @relation(fields: [ticketId], references: [id])
+}
+
+enum PaymentMethod {
+  MONEY
+  PIX
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ===========================
+// CHECK-IN
+// ===========================
+model CheckIn {
+  id          String   @id @default(uuid())
+  ticketId    String   @unique // <-- NECESSÁRIO PARA RELAÇÃO 1–1
+  checkInDate DateTime
+  baggageKg   Int
+
+  ticket      Ticket @relation(fields: [ticketId], references: [id])
+}
